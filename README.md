@@ -13,6 +13,8 @@ the instructions at https://ytdl.rafitolmg.dev/app.
 
 The code lives in a private repo; the builds run in this repo's Actions from it.
 
+`icon.png` is the app icon the SideStore source shows.
+
 The desktop app is built with Slint.
 
 <a href="https://slint.dev"><img alt="Made with Slint" src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" height="60"></a>
