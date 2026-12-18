@@ -276,4 +276,4 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target main \
             --title "MUSA para móvil $VERSION" \
             --latest=false \
-            --notes "MUSA para Android e iPhone. Las apps instaladas avisan solas de esta versión; para instalarla desde cero, https://ytdl.rafitolmg.dev/app"
+            --notes "MUSA para Android e iPhone. Las apps instaladas avisan solas de esta versión; para instalarla desde cero, https://musa.rafitolmg.dev/app"

@@ -1,6 +1,6 @@
 # MUSA releases
 
-The installers of [MUSA](https://ytdl.rafitolmg.dev/app), your own music app:
+The installers of [MUSA](https://musa.rafitolmg.dev/app), your own music app:
 library, playlists, mixes and downloads, served from your own server.
 
 - **Desktop** (Windows, macOS, Linux): `desktop-vX.Y.Z` releases, the latest one
@@ -9,7 +9,7 @@ library, playlists, mixes and downloads, served from your own server.
   that SideStore signs on the iPhone.
 
 The apps update themselves from here. To install one for the first time, follow
-the instructions at https://ytdl.rafitolmg.dev/app.
+the instructions at https://musa.rafitolmg.dev/app.
 
 The code lives in a private repo; the builds run in this repo's Actions from it.
 

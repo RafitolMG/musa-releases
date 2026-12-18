@@ -169,4 +169,4 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target main \
             --title "MUSA para escritorio $v" \
             --latest \
-            --notes "MUSA en su propia ventana para Windows, macOS y Linux. Las descargas y las instrucciones de instalación están en https://ytdl.rafitolmg.dev/app"
+            --notes "MUSA en su propia ventana para Windows, macOS y Linux. Las descargas y las instrucciones de instalación están en https://musa.rafitolmg.dev/app"
