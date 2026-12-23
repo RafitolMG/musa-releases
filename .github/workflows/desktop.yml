@@ -151,7 +151,7 @@ jobs:
   # within ~15 minutes. Then macos-intel builds the same universal .dmg on an
   # Intel Mac.
   macos:
-    name: build · macos
+    name: build · ${{ matrix.name }}
     runs-on: macos-latest
     timeout-minutes: 60
     strategy: &macos-matrix
