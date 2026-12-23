@@ -156,7 +156,7 @@ jobs:
 
   # The Apple Silicon Macs run out often: GitHub cancels a job no Mac took
   # within ~15 minutes. Then ios-intel builds the same thing on an Intel Mac
-  # with the same Xcode; the app comes out the same either way.
+  # with the same Xcode (see ios-gate); the app comes out the same either way.
   ios:
     name: build · ios
     needs: version
@@ -256,10 +256,35 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
 
+  # Did GitHub find no Mac for ios? It leaves a note on the job saying so,
+  # which a build that failed, ran out of time or was cancelled by hand lacks.
+  # always(): with no Mac the run may count as cancelled.
+  ios-gate:
+    name: ios · no Mac?
+    needs: ios
+    if: ${{ always() && needs.ios.result != 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: read
+    outputs:
+      retry: ${{ steps.check.outputs.retry }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name == "build · ios") | .id' | head -1)
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message')
+          echo "$notes"
+          if grep -q 'not acquired by Runner' <<< "$notes"; then retry=true; else retry=false; fi
+          echo "retry=$retry" >> "$GITHUB_OUTPUT"
+
   ios-intel:
     name: build · ios (intel)
-    needs: [version, ios]
-    if: ${{ !cancelled() && needs.ios.result == 'cancelled' }}
+    needs: [version, ios-gate]
+    if: ${{ always() && needs.ios-gate.outputs.retry == 'true' }}
     # Intel Macs are slower: more time than on Apple Silicon.
     runs-on: macos-26-intel
     timeout-minutes: 60
@@ -271,7 +296,7 @@ jobs:
     name: release
     needs: [version, android, ios, ios-intel]
     if: >-
-      ${{ !cancelled() && (github.event.client_payload.tag || inputs.release)
+      ${{ always() && (github.event.client_payload.tag || inputs.release)
       && needs.android.result == 'success'
       && (needs.ios.result == 'success' || needs.ios-intel.result == 'success') }}
     runs-on: ubuntu-latest

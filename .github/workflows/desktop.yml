@@ -149,7 +149,7 @@ jobs:
 
   # The Apple Silicon Macs run out often: GitHub cancels a job no Mac took
   # within ~15 minutes. Then macos-intel builds the same universal .dmg on an
-  # Intel Mac.
+  # Intel Mac (see macos-gate).
   macos:
     name: build · ${{ matrix.name }}
     runs-on: macos-latest
@@ -161,10 +161,35 @@ jobs:
     defaults: *build-defaults
     steps: *build-steps
 
+  # Did GitHub find no Mac for macos? It leaves a note on the job saying so,
+  # which a build that failed, ran out of time or was cancelled by hand lacks.
+  # always(): with no Mac the run may count as cancelled.
+  macos-gate:
+    name: macos · no Mac?
+    needs: macos
+    if: ${{ always() && needs.macos.result != 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: read
+    outputs:
+      retry: ${{ steps.check.outputs.retry }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name == "build · macos") | .id' | head -1)
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message')
+          echo "$notes"
+          if grep -q 'not acquired by Runner' <<< "$notes"; then retry=true; else retry=false; fi
+          echo "retry=$retry" >> "$GITHUB_OUTPUT"
+
   macos-intel:
     name: build · macos (intel)
-    needs: macos
-    if: ${{ !cancelled() && needs.macos.result == 'cancelled' }}
+    needs: macos-gate
+    if: ${{ always() && needs.macos-gate.outputs.retry == 'true' }}
     # Without the other job's cache and on a slower Mac: over an hour and a half.
     runs-on: macos-26-intel
     timeout-minutes: 180
@@ -176,7 +201,7 @@ jobs:
     name: release
     needs: [build, macos, macos-intel]
     if: >-
-      ${{ !cancelled() && (github.event.client_payload.tag || inputs.release)
+      ${{ always() && (github.event.client_payload.tag || inputs.release)
       && needs.build.result == 'success'
       && (needs.macos.result == 'success' || needs.macos-intel.result == 'success') }}
     runs-on: ubuntu-latest
