@@ -154,18 +154,21 @@ jobs:
           path: dist-android/YTDL-android.apk
           if-no-files-found: error
 
+  # The Apple Silicon Macs run out often: GitHub cancels a job no Mac took
+  # within ~15 minutes. Then ios-intel builds the same thing on an Intel Mac
+  # with the same Xcode; the app comes out the same either way.
   ios:
     name: build · ios
     needs: version
     runs-on: macos-latest
     timeout-minutes: 45
-    defaults:
+    defaults: &ios-defaults
       run:
         working-directory: frontend
-    env:
+    env: &ios-env
       VERSION: ${{ needs.version.outputs.version }}
       BUILD: ${{ needs.version.outputs.build }}
-    steps:
+    steps: &ios-steps
       - uses: actions/checkout@v7
         with:
           repository: RafitolMG/musa
@@ -221,6 +224,7 @@ jobs:
           name: ytdl-ios
           path: dist-mobile/YTDL-ios.ipa
           if-no-files-found: error
+          overwrite: true
 
       # Nothing here runs on an iPhone, so outside releases the app is at least
       # started in the simulator: it has to stay up and draw the sign-in page.
@@ -250,11 +254,26 @@ jobs:
           name: ios-smoke
           path: smoke/
           if-no-files-found: ignore
+          overwrite: true
+
+  ios-intel:
+    name: build · ios (intel)
+    needs: [version, ios]
+    if: ${{ !cancelled() && needs.ios.result == 'cancelled' }}
+    # Intel Macs are slower: more time than on Apple Silicon.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    defaults: *ios-defaults
+    env: *ios-env
+    steps: *ios-steps
 
   release:
     name: release
-    if: github.event.client_payload.tag || inputs.release
-    needs: [version, android, ios]
+    needs: [version, android, ios, ios-intel]
+    if: >-
+      ${{ !cancelled() && (github.event.client_payload.tag || inputs.release)
+      && needs.android.result == 'success'
+      && (needs.ios.result == 'success' || needs.ios-intel.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

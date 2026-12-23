@@ -46,12 +46,11 @@ jobs:
           # 22.04: the oldest glibc still on offer, so the AppImage runs on more distros.
           - { name: linux, os: ubuntu-22.04, tools: 'cargo-packager@0.11.8,cargo-generate-rpm@0.21.1' }
           - { name: windows, os: windows-latest, tools: cargo-packager@0.11.8 }
-          - { name: macos, os: macos-latest, tools: cargo-packager@0.11.8 }
-    defaults:
+    defaults: &build-defaults
       run:
         working-directory: desktop
         shell: bash
-    steps:
+    steps: &build-steps
       - uses: actions/checkout@v7
         with:
           repository: RafitolMG/musa
@@ -146,11 +145,40 @@ jobs:
           name: ytdl-${{ matrix.name }}
           path: dist-desktop/*
           if-no-files-found: error
+          overwrite: true
+
+  # The Apple Silicon Macs run out often: GitHub cancels a job no Mac took
+  # within ~15 minutes. Then macos-intel builds the same universal .dmg on an
+  # Intel Mac.
+  macos:
+    name: build · macos
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy: &macos-matrix
+      matrix:
+        include:
+          - { name: macos, tools: cargo-packager@0.11.8 }
+    defaults: *build-defaults
+    steps: *build-steps
+
+  macos-intel:
+    name: build · macos (intel)
+    needs: macos
+    if: ${{ !cancelled() && needs.macos.result == 'cancelled' }}
+    # Without the other job's cache and on a slower Mac: over an hour and a half.
+    runs-on: macos-26-intel
+    timeout-minutes: 180
+    strategy: *macos-matrix
+    defaults: *build-defaults
+    steps: *build-steps
 
   release:
     name: release
-    if: github.event.client_payload.tag || inputs.release
-    needs: build
+    needs: [build, macos, macos-intel]
+    if: >-
+      ${{ !cancelled() && (github.event.client_payload.tag || inputs.release)
+      && needs.build.result == 'success'
+      && (needs.macos.result == 'success' || needs.macos-intel.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
